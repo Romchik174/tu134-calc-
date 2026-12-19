@@ -112,6 +112,17 @@
     color: #fff;
     border-color: var(--primary);
   }
+  .btn.primary {
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    width: 100%;
+    padding: 14px;
+    font-size: 15px;
+    font-weight: 600;
+    margin-top: 14px;
+  }
+  .btn.full { width: 100%; margin-top: 10px; }
   .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
   .table-wrap {
     overflow-x: auto;
@@ -154,6 +165,16 @@
   }
   .unit { font-size: 13px; color: var(--muted); line-height: 1.4; }
   .summary { font-size: 14px; line-height: 1.5; }
+  .del {
+    background: none;
+    border: none;
+    color: #e5533d;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 0 6px;
+    line-height: 1;
+  }
 </style>
 </head>
 <body>
@@ -184,12 +205,33 @@
   </div>
 
   <div id="results"></div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">Журнал заправок</h2>
+    <p class="unit">Каждая запись — сколько долито. Максимум 10 записей. Хранится на устройстве до сброса.</p>
+    <button class="btn primary" id="addJournal">➕ Добавить текущую заправку в журнал</button>
+    <div id="journalList"></div>
+    <button class="btn full" id="resetJournal">Сбросить журнал</button>
+  </div>
 </div>
 
 <script>
 // Вместимость баков, литров НА ОДНУ ПЛОСКОСТЬ
 var CAP1 = 4910, CAP2 = 2190, CAP3 = 1150;
 var RESERVE_PER_PLANE = 2200;
+
+// Журнал заправок
+var JOURNAL_KEY = 'tu134_journal_v1';
+var JOURNAL_MAX = 10;
+var journal = [];
+try {
+  var saved = JSON.parse(localStorage.getItem(JOURNAL_KEY) || '[]');
+  if (Array.isArray(saved)) journal = saved;
+} catch (e) { journal = []; }
+
+function saveJournal() {
+  try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal)); } catch (e) {}
+}
 
 function calc() {
   var rho = parseFloat(document.getElementById('density').value) || 0.816;
@@ -347,6 +389,67 @@ function render(rho, burnL, burnKg, b1, b2, b3, rem1, rem2, rem3, remKg, remL,
   document.getElementById('results').innerHTML = h;
 }
 
+// ---- Журнал ----
+function renderJournal() {
+  var el = document.getElementById('journalList');
+  if (journal.length === 0) {
+    el.innerHTML = '<p class="unit" style="margin-top:10px">Журнал пуст.</p>';
+    return;
+  }
+  var totKg = 0, totL = 0;
+  var h = '<div class="table-wrap" style="margin-top:10px"><table>' +
+          '<tr><th>№</th><th>кг</th><th>л</th><th></th></tr>';
+  journal.forEach(function (e, i) {
+    totKg += e.kg; totL += e.L;
+    h += '<tr><td>' + (i + 1) + '</td><td>' + fmt(e.kg) + '</td><td>' + fmt(e.L) + '</td>' +
+         '<td><button class="del" data-i="' + i + '">✕</button></td></tr>';
+  });
+  h += '<tr class="total"><td>Итого</td><td>' + fmt(totKg) + '</td><td>' + fmt(totL) + '</td><td></td></tr>';
+  h += '</table></div>';
+  el.innerHTML = h;
+
+  el.querySelectorAll('.del').forEach(function (b) {
+    b.addEventListener('click', function () {
+      journal.splice(parseInt(b.dataset.i, 10), 1);
+      saveJournal();
+      renderJournal();
+    });
+  });
+}
+
+function addJournalEntry() {
+  var rho = parseFloat(document.getElementById('density').value) || 0.816;
+  var val = parseFloat(document.getElementById('refuel').value);
+  var unit = document.getElementById('refuelUnit').value;
+
+  if (isNaN(val) || val <= 0) {
+    alert('Введите значение заправки больше нуля.');
+    return;
+  }
+  if (journal.length >= JOURNAL_MAX) {
+    alert('Журнал заполнен (максимум ' + JOURNAL_MAX + ' записей). Удалите запись или сбросьте журнал.');
+    return;
+  }
+
+  var kg = unit === 'kg' ? val : val * rho;
+  var L  = unit === 'kg' ? val / rho : val;
+
+  journal.push({ kg: kg, L: L, ts: Date.now() });
+  saveJournal();
+  renderJournal();
+  if (navigator.vibrate) navigator.vibrate(12);
+}
+
+document.getElementById('addJournal').addEventListener('click', addJournalEntry);
+document.getElementById('resetJournal').addEventListener('click', function () {
+  if (journal.length === 0) return;
+  if (confirm('Сбросить журнал заправок?')) {
+    journal = [];
+    saveJournal();
+    renderJournal();
+  }
+});
+
 var activePreset = 16500;
 document.querySelectorAll('.preset').forEach(function (btn) {
   btn.addEventListener('click', function () {
@@ -362,6 +465,7 @@ document.getElementById('refuelUnit').addEventListener('change', calc);
 document.getElementById('density').addEventListener('input', calc);
 
 calc();
+renderJournal();
 
 // Регистрация Service Worker
 if ('serviceWorker' in navigator) {
