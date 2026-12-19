@@ -1,4 +1,4 @@
-const CACHE = 'tu134-calc-v1';
+const CACHE = 'tu134-calc-v2';
 
 const ASSETS = [
   './',
