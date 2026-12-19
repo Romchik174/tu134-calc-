@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Калькулятор заправки Ту-134</title>
+<meta name="theme-color" content="#2b6cb0">
+<meta name="description" content="Калькулятор заправки Ту-134 (кессон-баки)">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Ту-134">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --card: #ffffff;
+    --primary: #2b6cb0;
+    --text: #1a202c;
+    --muted: #5a6577;
+    --border: #cbd5e0;
+    --row-alt: #f0f4f8;
+    --warn-bg: #fff7e0;
+    --warn-border: #e6c96a;
+    --warn-text: #a15c00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121826;
+      --card: #1e2534;
+      --primary: #4a9eff;
+      --text: #e8eef5;
+      --muted: #9aa4b8;
+      --border: #3a4258;
+      --row-alt: #252c3e;
+      --warn-bg: #3a2e10;
+      --warn-border: #8a6a20;
+      --warn-text: #f0c060;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    padding: 12px;
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+    min-height: 100vh;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 19px; margin: 6px 0 16px; font-weight: 700; }
+  h1 span { font-size: 13px; font-weight: 400; color: var(--muted); }
+  h2 { font-size: 15px; margin: 22px 0 8px; font-weight: 700; }
+  .panel {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    margin-bottom: 14px;
+  }
+  label {
+    display: block;
+    margin: 14px 0 6px;
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--text);
+  }
+  label:first-child { margin-top: 0; }
+  input, select {
+    width: 100%;
+    padding: 12px;
+    font-size: 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--text);
+    -webkit-appearance: none;
+    appearance: none;
+    font-family: inherit;
+  }
+  input:focus, select:focus {
+    outline: 2px solid var(--primary);
+    outline-offset: -1px;
+    border-color: var(--primary);
+  }
+  .row { display: flex; gap: 8px; align-items: stretch; }
+  .row input { flex: 1; }
+  .row select { width: 80px; flex: none; }
+  .btn {
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    font-family: inherit;
+    transition: transform .12s, background .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 12px;
+    background: var(--card);
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    background: var(--card);
+    font-size: 14px;
+    min-width: 340px;
+  }
+  th, td {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 10px;
+    text-align: left;
+  }
+  th {
+    background: var(--row-alt);
+    font-weight: 600;
+    font-size: 13px;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr.total td {
+    font-weight: 700;
+    background: var(--row-alt);
+    border-top: 2px solid var(--border);
+  }
+  .warn {
+    color: var(--warn-text);
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-border);
+    padding: 10px 12px;
+    border-radius: 10px;
+    margin-top: 10px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .unit { font-size: 13px; color: var(--muted); line-height: 1.4; }
+  .summary { font-size: 14px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Калькулятор заправки Ту-134 <span>(кессон-баки)</span></h1>
+
+  <div class="panel">
+    <label>Итоговое количество топлива после заправки</label>
+    <div class="presets">
+      <button class="btn preset active" data-v="16500">Полная — 16 500 л</button>
+      <button class="btn preset" data-v="12750">Средняя — 12 750 л</button>
+      <button class="btn preset" data-v="9375">Малая — 9 375 л</button>
+    </div>
+
+    <label>Заправка (долито сейчас)</label>
+    <div class="row">
+      <input type="number" id="refuel" step="0.1" value="6114" inputmode="decimal" enterkeyhint="done">
+      <select id="refuelUnit">
+        <option value="kg">кг</option>
+        <option value="L">л</option>
+      </select>
+    </div>
+
+    <label>Плотность топлива, кг/л</label>
+    <input type="number" id="density" step="0.001" value="0.816" inputmode="decimal" enterkeyhint="done">
+
+    <div id="warnings"></div>
+  </div>
+
+  <div id="results"></div>
+</div>
+
+<script>
+// Вместимость баков, литров НА ОДНУ ПЛОСКОСТЬ
+var CAP1 = 4910, CAP2 = 2190, CAP3 = 1150;
+var RESERVE_PER_PLANE = 2200;
+
+function calc() {
+  var rho = parseFloat(document.getElementById('density').value) || 0.816;
+  var refuelVal = parseFloat(document.getElementById('refuel').value);
+  if (isNaN(refuelVal)) refuelVal = 0;
+  var refuelUnit = document.getElementById('refuelUnit').value;
+
+  var warn = [];
+
+  if (rho <= 0) {
+    warn.push('Плотность должна быть положительной. Использовано значение 0.816 кг/л.');
+    rho = 0.816;
+  }
+  if (refuelVal < 0) {
+    warn.push('Заправка не может быть отрицательной. Принято 0.');
+    refuelVal = 0;
+  }
+
+  var refuelKg = refuelUnit === 'kg' ? refuelVal : refuelVal * rho;
+  var refuelL  = refuelUnit === 'kg' ? refuelVal / rho : refuelVal;
+
+  var fullTotalL = (CAP1 + CAP2 + CAP3) * 2;
+  var fullTotalKg = fullTotalL * rho;
+
+  var resultL = (activePreset !== null) ? activePreset : fullTotalL;
+  var resultKg = resultL * rho;
+
+  if (refuelKg > fullTotalKg + 0.5) {
+    warn.push('Заправка (' + fmt(refuelKg) + ' кг) больше полной вместимости (' + fmt(fullTotalKg) + ' кг). Расчёт выполнен по полным бакам.');
+    refuelKg = fullTotalKg; refuelL = fullTotalL;
+  }
+
+  var remL = resultL - refuelL;
+  var remKg = resultKg - refuelKg;
+  if (remKg < -0.5) {
+    warn.push('Заправка больше, чем итоговое количество — остаток получился отрицательным.');
+    remL = 0; remKg = 0; refuelL = resultL; refuelKg = resultKg;
+  }
+
+  var burnL = fullTotalL - remL;
+  var burnKg = burnL * rho;
+
+  var burnPer = burnKg / 2;
+  var cap3kg = CAP3 * rho;
+  var cap2kg = CAP2 * rho;
+  var cap1kg = CAP1 * rho;
+  var fullPerKg = cap1kg + cap2kg + cap3kg;
+  var resPer = RESERVE_PER_PLANE;
+
+  var b3 = 0, b1 = 0, b2 = 0;
+  var rest = fullPerKg - burnPer;
+
+  if (rest >= resPer) {
+    b3 = cap3kg;
+    var take1 = cap1kg - resPer;
+    b1 = Math.min(burnPer - b3, take1);
+    if (b1 < 0) { b1 = 0; }
+    b2 = Math.max(0, burnPer - b3 - b1);
+    if (b2 > cap2kg + 0.5) { b2 = cap2kg; b1 = burnPer - b3 - b2; }
+  } else {
+    b3 = cap3kg;
+    b2 = cap2kg;
+    b1 = Math.max(0, burnPer - b3 - b2);
+    if (b1 > cap1kg + 0.5) { b1 = cap1kg; }
+  }
+  if (rest < resPer - 0.5) {
+    warn.push('Остаток ' + fmt(rest * 2) + ' кг ниже установки автомата расхода (' + fmt(resPer * 2) + ' кг): выработка уходит в резерв бака №1.');
+  }
+
+  var rem1 = cap1kg - b1, rem2 = cap2kg - b2, rem3 = cap3kg - b3;
+
+  var tanks = [
+    { rem: rem1, cap: cap1kg },
+    { rem: rem2, cap: cap2kg },
+    { rem: rem3, cap: cap3kg }
+  ];
+  var freePer = 0;
+  tanks.forEach(function (tk) { freePer += tk.cap - tk.rem; });
+  if (refuelKg / 2 > freePer + 0.5) {
+    warn.push('Свободного места в баках недостаточно: можно долить не более ' + fmt(freePer * 2) + ' кг.');
+  }
+  var need = Math.min(refuelKg / 2, freePer);
+  var filled = [0, 1, 2].filter(function (i) { return tanks[i].cap - tanks[i].rem > 0.5; });
+  var t = 0;
+  while (filled.length > 0) {
+    var sumRem = 0, sumCap = 0;
+    filled.forEach(function (i) { sumRem += tanks[i].rem; sumCap += tanks[i].cap; });
+    t = (need + sumRem) / sumCap;
+    var over = -1;
+    for (var k = 0; k < filled.length; k++) {
+      if (tanks[filled[k]].rem / tanks[filled[k]].cap > t + 1e-9) { over = filled[k]; break; }
+    }
+    if (over < 0) break;
+    filled = filled.filter(function (i) { return i !== over; });
+  }
+  var f1 = (filled.indexOf(0) >= 0) ? Math.max(0, t * tanks[0].cap - tanks[0].rem) : 0;
+  var f2 = (filled.indexOf(1) >= 0) ? Math.max(0, t * tanks[1].cap - tanks[1].rem) : 0;
+  var f3 = (filled.indexOf(2) >= 0) ? Math.max(0, t * tanks[2].cap - tanks[2].rem) : 0;
+
+  var after1 = rem1 + f1, after2 = rem2 + f2, after3 = rem3 + f3;
+
+  render(rho, burnL, burnKg, b1, b2, b3, rem1, rem2, rem3, remKg, remL,
+         f1, f2, f3, refuelKg, refuelL, after1, after2, after3, resultL, resultKg, warn);
+}
+
+function fmt(x, d) {
+  if (d === undefined) d = 0;
+  if (d === 0) return Math.round(x).toLocaleString('ru-RU');
+  return x.toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+
+function row(name, kg, l, total) {
+  return '<tr' + (total ? ' class="total"' : '') + '><td>' + name + '</td><td>' + fmt(kg) + '</td><td>' + fmt(l) + '</td></tr>';
+}
+
+function table(title, rows) {
+  return '<h2>' + title + '</h2><div class="table-wrap"><table><tr><th>Бак</th><th>Итого (обе плоскости), кг</th><th>Итого (обе плоскости), л</th></tr>' + rows + '</table></div>';
+}
+
+function render(rho, burnL, burnKg, b1, b2, b3, rem1, rem2, rem3, remKg, remL,
+                f1, f2, f3, refuelKg, refuelL, after1, after2, after3, resultL, resultKg, warn) {
+  var h = '';
+  var w = document.getElementById('warnings');
+  w.innerHTML = warn.map(function (t) { return '<div class="warn">' + t + '</div>'; }).join('');
+
+  h += '<div class="panel">';
+  h += '<p class="summary"><b>Плотность:</b> ' + fmt(rho, 3) + ' кг/л. <b>Полная вместимость:</b> 16 500 л = ' + fmt(16500 * rho) + ' кг.</p>';
+  h += '<p class="unit">Заправка распределяется между баками пропорционально их вместимости: после долива все баки заполнены на одинаковую долю. Значения округлены до целых литров и килограммов.</p>';
+
+  var r = row('№1 (внутренний)', b1 * 2, b1 / rho * 2) +
+          row('№2 (средний)', b2 * 2, b2 / rho * 2) +
+          row('№3 (внешний)', b3 * 2, b3 / rho * 2) +
+          row('Итого израсходовано', burnKg, burnL, true);
+  h += table('Расход за полёт (израсходовано до заправки)', r);
+
+  r = row('№1 (внутренний)', rem1 * 2, rem1 / rho * 2) +
+      row('№2 (средний)', rem2 * 2, rem2 / rho * 2) +
+      row('№3 (внешний)', rem3 * 2, rem3 / rho * 2) +
+      row('Итого остаток', remKg, remL, true);
+  h += table('Остаток до заправки', r);
+
+  r = row('№1 (внутренний)', f1 * 2, f1 / rho * 2) +
+      row('№2 (средний)', f2 * 2, f2 / rho * 2) +
+      row('№3 (внешний)', f3 * 2, f3 / rho * 2) +
+      row('Итого заправка', refuelKg, refuelL, true);
+  h += table('Заправка по бакам', r);
+
+  r = row('№1 (внутренний)', after1 * 2, after1 / rho * 2) +
+      row('№2 (средний)', after2 * 2, after2 / rho * 2) +
+      row('№3 (внешний)', after3 * 2, after3 / rho * 2) +
+      row('Итого после заправки', resultKg, resultL, true);
+  h += table('Состояние после заправки', r);
+
+  h += '</div>';
+  document.getElementById('results').innerHTML = h;
+}
+
+var activePreset = 16500;
+document.querySelectorAll('.preset').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    document.querySelectorAll('.preset').forEach(function (b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    activePreset = parseFloat(btn.dataset.v);
+    calc();
+    if (navigator.vibrate) navigator.vibrate(8);
+  });
+});
+document.getElementById('refuel').addEventListener('input', calc);
+document.getElementById('refuelUnit').addEventListener('change', calc);
+document.getElementById('density').addEventListener('input', calc);
+
+calc();
+
+// Регистрация Service Worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
