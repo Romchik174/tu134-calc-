@@ -13,6 +13,12 @@
 <meta name="apple-mobile-web-app-title" content="Ту-134">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<script>
+window.addEventListener('error', function (e) {
+  var el = document.getElementById('jsError');
+  if (el) el.textContent = 'Ошибка скрипта: ' + e.message + ' (строка ' + e.lineno + ')';
+});
+</script>
 <style>
   :root {
     --bg: #f4f6f8;
@@ -200,21 +206,22 @@
 <body>
 <div class="wrap">
   <h1>Калькулятор заправки Ту-134 <span>(кессон-баки)</span></h1>
+  <div id="jsError" style="color:#c62828;font-size:13px;margin:-8px 0 12px"></div>
 
   <div class="panel">
     <label>Итоговое количество топлива после заправки, л</label>
     <div class="presets">
-      <button class="btn target-preset active" data-v="16500">Полная — 16 500 л</button>
-      <button class="btn target-preset" data-v="12750">Средняя — 12 750 л</button>
-      <button class="btn target-preset" data-v="9375">Малая — 9 375 л</button>
+      <button class="btn target-preset active" data-v="16500" type="button">Полная — 16 500 л</button>
+      <button class="btn target-preset" data-v="12750" type="button">Средняя — 12 750 л</button>
+      <button class="btn target-preset" data-v="9375" type="button">Малая — 9 375 л</button>
     </div>
     <input type="number" id="target" step="1" value="16500" inputmode="decimal" enterkeyhint="done">
 
     <label>Заправлено перед вылетом</label>
     <div class="presets">
-      <button class="btn departure-preset active" data-v="16500">Полная — 16 500 л</button>
-      <button class="btn departure-preset" data-v="12750">Средняя — 12 750 л</button>
-      <button class="btn departure-preset" data-v="9375">Малая — 9 375 л</button>
+      <button class="btn departure-preset active" data-v="16500" type="button">Полная — 16 500 л</button>
+      <button class="btn departure-preset" data-v="12750" type="button">Средняя — 12 750 л</button>
+      <button class="btn departure-preset" data-v="9375" type="button">Малая — 9 375 л</button>
     </div>
 
     <label>Заправка (долито сейчас)</label>
@@ -237,19 +244,17 @@
   <div class="panel">
     <h2 style="margin-top:0">Журнал заправок</h2>
     <p class="unit">Каждая запись — сколько долито. Максимум 10 записей. Хранится на устройстве до сброса.</p>
-    <button class="btn primary" id="addJournal">➕ Добавить текущую заправку в журнал</button>
+    <button class="btn primary" id="addJournal" type="button">➕ Добавить текущую заправку в журнал</button>
     <div id="journalList"></div>
-    <button class="btn full" id="shareJournal">📤 Поделиться итогом (кг)</button>
-    <button class="btn full" id="resetJournal">Сбросить журнал</button>
+    <button class="btn full" id="shareJournal" type="button">📤 Поделиться итогом (кг)</button>
+    <button class="btn full" id="resetJournal" type="button">Сбросить журнал</button>
   </div>
 </div>
 
 <script>
-// Вместимость баков, литров НА ОДНУ ПЛОСКОСТЬ
 var CAP1 = 4910, CAP2 = 2190, CAP3 = 1150;
 var RESERVE_PER_PLANE = 2200;
 
-// Журнал заправок
 var JOURNAL_KEY = 'tu134_journal_v1';
 var JOURNAL_MAX = 10;
 var journal = [];
@@ -335,7 +340,6 @@ function calc() {
   if (burnL < 0) burnL = 0;
   var burnKg = burnL * rho;
 
-  // Топливо перед вылетом распределяется пропорционально вместимости баков
   var cap1kg = CAP1 * rho;
   var cap2kg = CAP2 * rho;
   var cap3kg = CAP3 * rho;
@@ -357,32 +361,32 @@ function calc() {
     burnL = burnKg / rho;
   }
 
-  // Очередь выработки: №3 -> №1 до резерва -> №2 -> остатки №1
-  var left = burnPer;
-  var b3 = Math.min(left, init3); left -= b3;
+  var restPer = (init1 + init2 + init3) - burnPer;
+  var b1 = 0, b2 = 0, b3 = 0;
 
-  var b1res = 0;
-  if (left > 0) {
-    var avail1res = Math.max(0, init1 - RESERVE_PER_PLANE);
-    b1res = Math.min(left, avail1res);
-    left -= b1res;
-  }
-
-  var b2 = 0;
-  if (left > 0) {
+  if (restPer >= RESERVE_PER_PLANE - 0.5) {
+    b3 = Math.min(burnPer, init3);
+    var left = burnPer - b3;
+    var take1 = Math.max(0, init1 - RESERVE_PER_PLANE);
+    b1 = Math.min(left, take1);
+    left -= b1;
     b2 = Math.min(left, init2);
     left -= b2;
+    if (left > 0.5) {
+      var extra1 = Math.min(left, Math.max(0, init1 - b1));
+      b1 += extra1;
+      left -= extra1;
+    }
+  } else {
+    b3 = Math.min(burnPer, init3);
+    var left2 = burnPer - b3;
+    b2 = Math.min(left2, init2);
+    left2 -= b2;
+    b1 = Math.min(left2, init1);
+    left2 -= b1;
   }
 
-  var b1rest = 0;
-  if (left > 0) {
-    var avail1rest = Math.max(0, init1 - b1res);
-    b1rest = Math.min(left, avail1rest);
-    left -= b1rest;
-  }
-  var b1 = b1res + b1rest;
-
-  if (left > 0.5) {
+  if ((burnPer - (b1 + b2 + b3)) > 0.5) {
     warn.push('Расход превышает запас топлива в баках.');
   }
 
@@ -390,7 +394,6 @@ function calc() {
   var rem2 = Math.max(0, init2 - b2);
   var rem3 = Math.max(0, init3 - b3);
 
-  // Текущая заправка распределяется пропорционально свободному объёму
   var tanks = [
     { rem: rem1, cap: cap1kg },
     { rem: rem2, cap: cap2kg },
@@ -474,7 +477,7 @@ function render(rho, depL, depKg, burnKg, burnL,
 
   h += '<div class="panel">';
   h += '<p class="summary"><b>Перед вылетом:</b> ' + fmt(depL) + ' л = ' + fmt(depKg) + ' кг. <b>Плотность:</b> ' + fmt(rho, 3) + ' кг/л. <b>Полная вместимость:</b> 16 500 л = ' + fmt(16500 * rho) + ' кг.</p>';
-  h += '<p class="unit">Топливо перед вылетом распределяется пропорционально вместимости баков. Текущая заправка распределяется по свободному объёму так, чтобы после долива баки были заполнены на одинаковую долю. Значения округлены до целых литров и килограммов.</p>';
+  h += '<p class="unit">Топливо перед вылетом распределяется пропорционально вместимости баков. Текущая заправка распределяется по свободному объёму так, чтобы после долива баки были заполнены на одинаковую долю.</p>';
 
   var r = row('№1 (внутренний)', b1 * 2, b1 / rho * 2) +
           row('№2 (средний)', b2 * 2, b2 / rho * 2) +
@@ -504,7 +507,6 @@ function render(rho, depL, depKg, burnKg, burnL,
   document.getElementById('results').innerHTML = h;
 }
 
-// ---- Журнал ----
 function renderJournal() {
   var el = document.getElementById('journalList');
   if (journal.length === 0) {
@@ -518,7 +520,7 @@ function renderJournal() {
     totKg += e.kg;
     totL += e.L;
     h += '<tr><td>' + (i + 1) + '</td><td>' + fmt(e.kg) + '</td><td>' + fmt(e.L) + '</td>' +
-         '<td><button class="del" data-i="' + i + '">✕</button></td></tr>';
+         '<td><button class="del" data-i="' + i + '" type="button">✕</button></td></tr>';
   });
   h += '<tr class="total"><td>Итого</td><td>' + fmt(totKg) + '</td><td>' + fmt(totL) + '</td><td></td></tr>';
   h += '</table></div>';
@@ -616,4 +618,21 @@ document.querySelectorAll('.toggle-btn').forEach(function (btn) {
     document.querySelectorAll('.toggle-btn').forEach(function (b) { b.classList.remove('active'); });
     btn.classList.add('active');
     calc();
-    if (navig
+    if (navigator.vibrate) navigator.vibrate(8);
+  });
+});
+
+document.getElementById('refuel').addEventListener('input', calc);
+document.getElementById('density').addEventListener('input', calc);
+
+calc();
+renderJournal();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
